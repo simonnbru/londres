@@ -23,14 +23,7 @@ Les quartiers déjà affichés sur la carte restent visibles sans réseau.
 
 ## Modifier le programme et ajouter les billets
 - Programme : `js/program.js` (heures, lieux, notes, `tbc: true` = à confirmer).
-- Billets : `TICKETS` dans `js/program.js`, par événement et par personne :
-  ```js
-  'sky-garden': {
-    simon: { type: 'qr', value: 'TEXTE-DU-QR-CODE', label: 'Réf. ABC123' },
-    marc:  { type: 'image', value: 'tickets/sky-garden-marc.png' },
-  },
-  ```
-  `qr` redessine le QR code en net (le mieux pour le scan). `image` affiche une capture du billet (PNG/JPG dans `tickets/`).
+- Billets : envoyer les PDF/captures à Claude, qui les range dans la table `londres_tickets` (une ligne par événement et par personne : `type` = `qr` avec le texte du QR code, ou `image` avec l'URL de la capture). Ils ne vont jamais dans le dépôt, qui est public.
 - Prénoms et couleurs : `js/config.js`.
 - Après chaque modification : `node tools/stamp.mjs`, puis `git commit` et `git push` (GitHub Pages republie en 1 minute). Les téléphones se mettent à jour tout seuls à la prochaine ouverture avec du réseau.
 
