@@ -6,6 +6,7 @@ import { S, avatar, tripPhase, addPhotos, filePicker, openLandmark, queueDaySync
 import { landmarkById } from '../landmarks.js';
 import * as geo from '../geo.js';
 import { eventCard, bindEventActions, hasTicket } from './parts.js';
+import { strikeToday } from './guide.js';
 
 const SLOT = { Matin: 9 * 60, Midi: 12 * 60, 'Après-midi': 14 * 60, Soir: 19 * 60 };
 const minutesOf = (t) => (/^\d{1,2}:\d{2}$/.test(t) ? +t.split(':')[0] * 60 + +t.split(':')[1] : SLOT[t] ?? null);
@@ -97,6 +98,9 @@ function beforeTrip(today) {
       <li>Les billets s’affichent même en mode avion.</li>
     </ul>
   </section>
+  <a class="card strike-banner" href="#/guide/transports">${icon('alert')}<div><b>Grèves du métro pendant le séjour</b><span>Jeudi 17 – vendredi 18 et samedi 19 – dimanche 20 : bus, bateaux et marche à la rescousse.</span></div>${icon('chevron')}</a>
+  ${['marc', 'francoise'].includes(S.me.id) ? `<a class="card link-card" href="#/guide/st-pancras">${icon('route')} <span>De St Pancras à l’appart</span>${icon('chevron')}</a>` : ''}
+  <a class="card link-card" href="#/guide/logement">${icon('home')} <span>Notre appart à Waterloo</span>${icon('chevron')}</a>
   <a class="card link-card" href="#/programme">${icon('calendar')} <span>Voir tout le programme</span>${icon('chevron')}</a>`;
 }
 
@@ -134,6 +138,8 @@ async function duringTrip(today, hour, now) {
     <h2>${esc(day?.title || 'Londres')}</h2>
     <p>${esc(day?.mood || '')}</p>
   </section>
+
+  ${strikeToday(today) ? `<a class="card strike-banner" href="#/guide/transports">${icon('alert')}<div><b>Grève du métro</b><span>${esc(strikeToday(today))}</span></div>${icon('chevron')}</a>` : ''}
 
   ${evening}
 

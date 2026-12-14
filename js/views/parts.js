@@ -17,6 +17,8 @@ export function eventCard(e, date, { compact = false, highlight = false } = {}) 
       ? `<a class="chip red" href="#/billet/${e.id}">${icon('ticket')} Mon billet</a>`
       : `<span class="chip muted">${icon('ticket')} Billet à venir</span>`) : '',
     e.lat ? `<a class="chip" href="https://maps.apple.com/?daddr=${e.lat},${e.lng}&dirflg=r" target="_blank" rel="noopener">${icon('route')} Y aller</a>` : '',
+    e.walk ? `<a class="chip" href="#/carte/${date}/${e.walk}">${icon('walk')} Balade</a>` : '',
+    e.guide ? `<a class="chip red" href="#/guide/${e.guide}">${icon('route')} Trajet</a>` : '',
     lm ? `<button class="chip gold" data-landmark="${lm.id}">${icon('sparkle')} Anecdotes</button>` : '',
     lm && isToday && !compact ? `<button class="chip" data-checkin="${lm.id}">${icon('check')} J’y suis</button>` : '',
   ].filter(Boolean).join('');

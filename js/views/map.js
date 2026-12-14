@@ -8,6 +8,7 @@ import * as geo from '../geo.js';
 import * as sync from '../sync.js';
 import { dayChips } from './parts.js';
 import { kv } from '../db.js';
+import { WALKS, walkById, HOME } from '../guide-data.js';
 
 export const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTR = '© OpenStreetMap';
@@ -24,7 +25,7 @@ export function photoIcon(src, color) {
 }
 export const starIcon = () => L.divIcon({ className: '', html: `<div class="star-pin">${icon('star')}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
 
-export async function render(root, [date]) {
+export async function render(root, [date, walkId]) {
   const today = dayKey();
   const day = date || (dayByDate(today) ? today : DAYS[0].date);
   let shown = new Set((await kv.get('map-members')) || MEMBERS.map((m) => m.id));
@@ -32,10 +33,13 @@ export async function render(root, [date]) {
   root.innerHTML = `
   <header class="top"><div><div class="eyebrow">${esc(cap(fmtDay(day)))}</div><h1>Carte</h1></div>
     <button class="icon-btn" id="add" aria-label="Ajouter des photos">${icon('camera')}</button></header>
-  ${dayChips(DAYS, day, (d) => `#/carte/${d}`)}
+  ${dayChips(DAYS, day, (d) => `#/carte/${d}${walkId ? '/' + walkId : ''}`)}
   <div class="map-wrap">
     <div id="map" class="map"></div>
     <button class="map-btn" id="locate" aria-label="Me localiser">${icon('locate')}</button>
+  </div>
+  <div class="member-switch walks">
+    ${WALKS.map((w) => `<a class="${w.id === walkId ? 'on' : ''}" style="--c:${w.color}" href="#/carte/${day}${w.id === walkId ? '' : '/' + w.id}"><i></i><span>${esc(w.title)}</span></a>`).join('')}
   </div>
   <div class="member-switch toggles">
     ${MEMBERS.map((m) => `<button class="${shown.has(m.id) ? 'on' : ''}" data-m="${m.id}" style="--c:${m.color}">${avatar(m.id, 24)}<span>${m.id === S.me.id ? 'Moi' : esc(m.name)}</span></button>`).join('')}
@@ -97,6 +101,20 @@ export async function render(root, [date]) {
       L.marker([p.lat, p.lng], { icon: photoIcon(p.src, memberById(p.author)?.color) }).addTo(layers)
         .on('click', () => photoViewer(p.src, `${esc(memberById(p.author)?.name)} · ${fmtTime(p.t)}`));
     }
+    // Logement
+    L.marker([HOME.lat, HOME.lng], { icon: L.divIcon({ className: '', html: `<div class="home-pin">${icon('home')}</div>`, iconSize: [32, 32], iconAnchor: [16, 16] }) })
+      .addTo(layers).bindTooltip('Appart');
+    // Balades
+    for (const w of WALKS) {
+      const sel = w.id === walkId;
+      if (walkId && !sel) continue;
+      const line = w.pts.map((p) => [p[0], p[1]]);
+      L.polyline(line, { color: w.color, weight: sel ? 5 : 3, opacity: sel ? 0.95 : 0.5, dashArray: '2 9', lineCap: 'round' }).addTo(layers);
+      if (sel) {
+        w.pts.filter((p) => p[2]).forEach((p, i) => L.marker([p[0], p[1]], { icon: L.divIcon({ className: '', html: `<div class="walk-pin" style="--c:${w.color}">${i + 1}</div>`, iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(layers).bindTooltip(p[2]));
+      }
+    }
+    if (fit && walkId && walkById(walkId)) { map.fitBounds(walkById(walkId).pts.map((p) => [p[0], p[1]]), { padding: [30, 30] }); fit = false; }
     if (fit && bounds.length) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16 });
 
     // Stats

@@ -11,6 +11,7 @@ import * as mapView from './views/map.js';
 import * as chat from './views/chat.js';
 import * as recap from './views/recap.js';
 import * as profile from './views/profile.js';
+import * as guide from './views/guide.js';
 import { openLandmark, closeSheet } from './core.js';
 
 const app = document.getElementById('app');
@@ -24,12 +25,15 @@ const ROUTES = {
   discussion: chat.render,
   recap: recap.render,
   profil: profile.render,
+  guide: guide.render,
+  adresse: guide.renderAddress,
 };
 const TABS = [
-  { r: '', label: 'Aujourd’hui', ico: 'today' },
+  { r: '', label: 'Jour', ico: 'today' },
   { r: 'programme', label: 'Programme', ico: 'calendar' },
   { r: 'billets', label: 'Billets', ico: 'ticket' },
   { r: 'carte', label: 'Carte', ico: 'map' },
+  { r: 'guide', label: 'Guide', ico: 'book' },
   { r: 'discussion', label: 'Famille', ico: 'chat' },
 ];
 
@@ -48,8 +52,9 @@ async function route() {
   closeSheet();
   try { cleanup?.(); } catch { /* écran déjà détruit */ }
   cleanup = null;
-  view.className = name === 'billet' ? 'full' : '';
-  document.getElementById('tabs').hidden = name === 'billet';
+  const full = name === 'billet' || name === 'adresse';
+  view.className = full ? 'full' : '';
+  document.getElementById('tabs').hidden = full;
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.r === name || (name === 'recap' && a.dataset.r === '')));
   view.scrollTop = 0;
   window.scrollTo(0, 0);
@@ -88,7 +93,9 @@ async function start() {
   });
   sync.bus.addEventListener('members', async () => { await loadRemoteMembers(); });
   sync.bus.addEventListener('tickets', async () => {
+    const before = JSON.stringify(S.tickets);
     await loadTickets();
+    if (JSON.stringify(S.tickets) !== before && !location.hash.startsWith('#/discussion')) route();
     // on télécharge les images de billets pour les avoir hors-ligne
     for (const byMember of Object.values(S.tickets)) for (const t of Object.values(byMember)) if (t.type === 'image') fetch(t.value).catch(() => {});
   });
