@@ -41,6 +41,7 @@ export async function render(root) {
     </ul>
   </section>
 
+  <button class="btn ghost" id="update">${icon('sparkle')} Vérifier les mises à jour</button>
   <button class="link-btn danger" id="switch">Changer de personne sur ce téléphone</button>
   <p class="muted small center">Version ${APP_VERSION}</p>`;
 
@@ -60,6 +61,12 @@ export async function render(root) {
     await sync.refreshAll(dayKey());
     toast('Synchronisation terminée');
     render(root);
+  };
+  root.querySelector('#update').onclick = async () => {
+    const { checkForUpdate } = await import('../app.js');
+    const v = await checkForUpdate({ force: true });
+    if (v === null) toast('Pas de réseau : réessaie avec la 4G ou le wifi.');
+    else if (v === APP_VERSION) toast(`${icon('check')} L’app est à jour (version ${APP_VERSION})`);
   };
   root.querySelector('#switch').onclick = async () => {
     if (!confirm('Changer de personne ? Ton parcours et tes photos restent sur ce téléphone.')) return;

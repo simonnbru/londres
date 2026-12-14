@@ -13,6 +13,7 @@ import * as recap from './views/recap.js';
 import * as profile from './views/profile.js';
 import * as guide from './views/guide.js';
 import { openLandmark, closeSheet } from './core.js';
+import { APP_VERSION } from './version.js';
 
 const app = document.getElementById('app');
 
@@ -127,12 +128,49 @@ async function boot() {
   start();
 }
 
+// Mise à jour forcée : vide les caches de l'app et recharge depuis le réseau
+export async function hardUpdate(target = '') {
+  // une seule tentative par version, pour ne jamais tourner en boucle
+  if (target && sessionStorage.getItem('hardUpdate') === target) return;
+  if (target) sessionStorage.setItem('hardUpdate', target);
+  try {
+    // on rafraîchit d'abord le cache du téléphone avec les fichiers en ligne
+    const sw = await (await fetch(`sw.js?t=${Date.now()}`, { cache: 'no-store' })).text();
+    const assets = JSON.parse((sw.match(/const ASSETS = (\[[\s\S]*?\]);/) || [, '[]'])[1]);
+    await Promise.all(assets.map((u) => fetch(u, { cache: 'reload' }).catch(() => {})));
+    const reg = await navigator.serviceWorker?.getRegistration();
+    for (const k of await caches.keys()) if (k.startsWith('shell-')) await caches.delete(k);
+    await reg?.unregister();
+  } catch { /* on recharge quand même */ }
+  location.reload();
+}
+
+// Compare la version installée à celle en ligne. Renvoie la version en ligne (ou null hors-ligne).
+export async function checkForUpdate({ force = false } = {}) {
+  if (!navigator.onLine) return null;
+  try {
+    const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+    const { version } = await r.json();
+    if (version !== APP_VERSION) {
+      toast(`${icon('sparkle')} Mise à jour de l’app en cours…`, 4000);
+      const reg = await navigator.serviceWorker?.getRegistration();
+      await reg?.update();
+      // si le service worker n'a pas pris le relais en 8 s, on force
+      setTimeout(() => hardUpdate(force ? '' : version), force ? 0 : 8000);
+    }
+    return version;
+  } catch { return null; }
+}
+
 // Service worker : hors-ligne + mises à jour automatiques
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').then((reg) => {
     reg.update();
-    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reg.update());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') { reg.update(); checkForUpdate(); }
+    });
   });
+  setTimeout(checkForUpdate, 3000);
   let reloading = false;
   const hadController = !!navigator.serviceWorker.controller; // pas de rechargement à la 1re installation
   navigator.serviceWorker.addEventListener('controllerchange', () => {

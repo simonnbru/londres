@@ -1,5 +1,5 @@
 // Service worker : l'app et les billets restent disponibles sans réseau.
-const VERSION = 'v1.1.0-202612142235';
+const VERSION = 'v1.2.0-202612142240';
 const SHELL = `shell-${VERSION}`;
 const TILES = 'tiles-v1';
 const MEDIA = 'media-v1';
@@ -46,7 +46,11 @@ const ASSETS = [
 // LISTE-FIN
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(['./', ...ASSETS])).then(() => self.skipWaiting()));
+  // cache: 'reload' : on ignore le cache HTTP du téléphone (GitHub Pages garde les fichiers 10 min),
+  // sinon la nouvelle version pourrait enregistrer d'anciens fichiers.
+  e.waitUntil(caches.open(SHELL)
+    .then((c) => c.addAll(['./', ...ASSETS].map((u) => new Request(u, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -72,6 +76,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (url.origin !== location.origin) return; // API : toujours le réseau
+  if (url.pathname.endsWith('/version.json')) return; // vérification de version : toujours le réseau
 
   // Pages : l'app (routage par #)
   if (req.mode === 'navigate') {
@@ -79,7 +84,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   // Fichiers de l'app : cache d'abord, puis réseau
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
+  e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req, { cache: 'no-cache' }).then((res) => {
     if (res.ok) { const copy = res.clone(); caches.open(SHELL).then((c) => c.put(req, copy)); }
     return res;
   })));

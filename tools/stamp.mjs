@@ -4,7 +4,7 @@ import { readdirSync, statSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
-const skip = /^(tools|supabase|node_modules|\.git|README|GUIDE|.*\.md$|sw\.js$|\.)/;
+const skip = /^(tools|supabase|node_modules|\.git|README|GUIDE|.*\.md$|sw\.js$|version\.json$|\.)/;
 const files = [];
 (function walk(dir) {
   for (const f of readdirSync(dir)) {
@@ -22,4 +22,5 @@ const ver = readFileSync(join(root, 'js/version.js'), 'utf8').match(/'(.+)'/)[1]
 sw = sw.replace(/const VERSION = '.*?';/, `const VERSION = 'v${ver}-${stamp}';`);
 sw = sw.replace(/\/\/ LISTE-DEBUT[\s\S]*?\/\/ LISTE-FIN/, `// LISTE-DEBUT (générée par tools/stamp.mjs)\nconst ASSETS = ${JSON.stringify(files, null, 2)};\n// LISTE-FIN`);
 writeFileSync(swPath, sw);
+writeFileSync(join(root, 'version.json'), JSON.stringify({ version: ver }) + '\n');
 console.log(`sw.js : ${files.length} fichiers, version v${ver}-${stamp}`);
