@@ -1,11 +1,13 @@
 # Londres en famille : guide
 
+Lien de l'app : https://simonnbru.github.io/londres/
+
 Web-app installable sur iPhone (PWA). Pas besoin d'App Store : on ouvre un lien dans Safari, puis on l'ajoute à l'écran d'accueil.
 
 ## Installer sur un iPhone (Marc, Françoise, Léa, Simon)
 1. Ouvrir le lien de l'app dans **Safari** (pas Chrome ni WhatsApp : copier le lien dans Safari).
 2. Bouton **Partager**, puis **Sur l'écran d'accueil**, puis **Ajouter**.
-3. Ouvrir l'icône **Londres**, choisir son prénom et ajouter une photo si on veut.
+3. Ouvrir l'icône **Londres**, taper le **code famille** (envoyé à part, jamais publié), choisir son prénom et ajouter une photo si on veut.
 4. Accepter la **localisation** quand l'app la demande.
 
 > Important : il faut faire le choix du prénom **dans l'app installée**, pas dans Safari. Ce sont deux espaces séparés sur iPhone.
@@ -30,12 +32,13 @@ Les quartiers déjà affichés sur la carte restent visibles sans réseau.
   ```
   `qr` redessine le QR code en net (le mieux pour le scan). `image` affiche une capture du billet (PNG/JPG dans `tickets/`).
 - Prénoms et couleurs : `js/config.js`.
-- Après chaque modification : `node tools/stamp.mjs`, puis remettre en ligne. Les téléphones se mettent à jour tout seuls à la prochaine ouverture avec du réseau.
+- Après chaque modification : `node tools/stamp.mjs`, puis `git commit` et `git push` (GitHub Pages republie en 1 minute). Les téléphones se mettent à jour tout seuls à la prochaine ouverture avec du réseau.
 
-## Serveur (discussion, photos partagées, tracés de la famille)
-1. Créer un projet Supabase (gratuit), puis exécuter `supabase/schema.sql` dans l'éditeur SQL.
-2. Renseigner `url` et `anonKey` dans `js/config.js`.
-Sans serveur, tout marche, mais chaque téléphone reste dans son coin (pas de discussion commune).
+## Serveur (discussion, photos partagées, tracés de la famille, billets)
+Les données sont dans le projet Supabase « simonnbru's Project », dans des tables isolées `londres_*` et l'espace de stockage `londres-photos`.
+Tout est protégé par le code famille (stocké hors du dépôt, dans `~/.config/londres-app/secrets.env`).
+Les billets vont dans la table `londres_tickets` (pas dans le code, qui est public).
+Après le voyage, `supabase/cleanup.sql` supprime tout.
 
 ## Tester en local
 ```bash
