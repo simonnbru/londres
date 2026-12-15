@@ -2,6 +2,7 @@ import { HOME, mapsLink, STRIKES, STRIKE_DAYS, STRIKES_UPDATED, TRANSPORT_TIPS, 
 import { esc, dayKey, toast } from '../util.js';
 import { icon } from '../icons.js';
 import { S } from '../core.js';
+import { translate, history, forget } from '../translate.js';
 
 const SECTIONS = [
   { id: 'logement', label: 'Logement', ico: 'home' },
@@ -9,21 +10,22 @@ const SECTIONS = [
   { id: 'anglais', label: 'Anglais', ico: 'translate' },
   { id: 'balades', label: 'Balades', ico: 'walk' },
 ];
-const ALIAS = { 'st-pancras': 'logement' };
+const ALIAS = { 'st-pancras': 'logement', traduire: 'anglais' };
 
-// ── Voix anglaise (fonctionne hors-ligne sur iPhone) ──────
-let voice = null;
-function pickVoice() {
+// ── Voix anglaise / française (fonctionnent hors-ligne sur iPhone) ──────
+const voices = {};
+function pickVoices() {
   const vs = speechSynthesis.getVoices();
-  voice = vs.find((v) => v.lang === 'en-GB' && /Daniel|Kate|Serena|Arthur|Martha/.test(v.name)) || vs.find((v) => v.lang === 'en-GB') || vs.find((v) => v.lang.startsWith('en')) || null;
+  voices['en-GB'] = vs.find((v) => v.lang === 'en-GB' && /Daniel|Kate|Serena|Arthur|Martha/.test(v.name)) || vs.find((v) => v.lang === 'en-GB') || vs.find((v) => v.lang.startsWith('en')) || null;
+  voices['fr-FR'] = vs.find((v) => v.lang === 'fr-FR' && /Thomas|Amélie|Audrey|Marie/.test(v.name)) || vs.find((v) => v.lang === 'fr-FR') || vs.find((v) => v.lang.startsWith('fr')) || null;
 }
-if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-export function speak(text) {
+if ('speechSynthesis' in window) { pickVoices(); speechSynthesis.onvoiceschanged = pickVoices; }
+export function speak(text, lang = 'en-GB') {
   if (!('speechSynthesis' in window)) { toast('La lecture à voix haute n’est pas disponible.'); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'en-GB'; u.rate = 0.85;
-  if (voice) u.voice = voice;
+  u.lang = lang; u.rate = lang === 'en-GB' ? 0.85 : 0.95;
+  if (voices[lang]) u.voice = voices[lang];
   speechSynthesis.speak(u);
 }
 
@@ -81,18 +83,141 @@ function anglais() {
   const mine = PHRASES_FOR[S.me.id];
   const others = Object.entries(PHRASES_FOR).filter(([id]) => id !== S.me.id);
   return `
-  <section class="card translate">
-    <h3>${icon('translate')} Traduire une phrase</h3>
-    <textarea id="tr-text" rows="2" placeholder="Écris en français… (ex. : où sont les toilettes ?)"></textarea>
-    <button class="btn primary small" id="tr-go">${icon('translate')} Traduire en anglais</button>
-    <p class="muted small">Ouvre Google Traduction (réseau nécessaire). Hors-ligne : l’app <b>Traduire</b> de l’iPhone, après avoir téléchargé l’anglais (Réglages › Apps › Traduire › Langues téléchargées). Son mode <b>Conversation</b> traduit à voix haute dans les deux sens.</p>
-  </section>
+  ${translator()}
   ${mine ? `<section><h3 class="section-title">${esc(mine.title)}</h3><div class="phrases">${mine.items.map(phrase).join('')}</div></section>` : ''}
   ${PHRASES_COMMON.map((g) => `
   <section><h3 class="section-title">${esc(g.title)}</h3>
     ${g.note ? `<p class="muted small pad-x">${esc(g.note)}</p>` : ''}
     <div class="phrases">${g.items.map(phrase).join('')}</div></section>`).join('')}
   ${others.map(([, g]) => `<details class="others"><summary>${esc(g.title)}</summary><div class="phrases">${g.items.map(phrase).join('')}</div></details>`).join('')}`;
+}
+
+// ── Traducteur intégré ─────────────────────────────────────
+let trTo = localStorage.getItem('tr-to') || 'en'; // 'en' : français → anglais ; 'fr' : anglais → français
+let trDraft = '';
+let trLast = null;
+const LANG = { en: 'en-GB', fr: 'fr-FR' };
+
+function translator() {
+  const fr = trTo === 'en';
+  return `
+  <section class="card translate" id="traduire">
+    <div class="tr-head">
+      <h3>${icon('translate')} Traducteur</h3>
+      <button class="tr-dir" id="tr-dir" aria-label="Inverser le sens">
+        <span>${fr ? 'Français' : 'Anglais'}</span>${icon('swap')}<span>${fr ? 'Anglais' : 'Français'}</span>
+      </button>
+    </div>
+    <textarea id="tr-text" rows="3" lang="${fr ? 'fr' : 'en'}" placeholder="${fr ? 'Écris en français… (ex. : on voudrait une table pour quatre)' : 'Write or paste English… (e.g. a menu, a sign)'}">${esc(trDraft)}</textarea>
+    <div class="row-btns">
+      <button class="btn primary small" id="tr-go">${icon('translate')} Traduire</button>
+      <button class="btn ghost small" id="tr-clear"${trDraft ? '' : ' hidden'}>${icon('close')} Effacer</button>
+    </div>
+    <div id="tr-out" class="tr-out"${trLast ? '' : ' hidden'}>${trLast ? trResult(trLast) : ''}</div>
+    <details class="tr-tips"><summary>Astuces</summary>
+      <p>Pour dicter au lieu d’écrire : touche le micro du clavier.</p>
+      <p>Pour un menu ou un panneau en anglais : ouvre l’appareil photo, touche l’icône du texte (en bas à droite), sélectionne, Copier, puis colle ici en mode Anglais → Français.</p>
+      <p>Sans réseau : les traductions récentes restent ici. Sinon, l’app <b>Traduire</b> de l’iPhone marche hors-ligne si tu as téléchargé l’anglais (Réglages › Apps › Traduire › Langues téléchargées).</p>
+    </details>
+  </section>
+  <section id="tr-hist"></section>`;
+}
+
+function trResult(r) {
+  return `
+    <div class="tr-res" lang="${r.to}">${esc(r.out)}</div>
+    <div class="tr-actions">
+      <button class="btn ghost small" data-tr="say">${icon('speaker')} Écouter</button>
+      <button class="btn ghost small" data-tr="show">${icon('expand')} Montrer</button>
+      <button class="btn ghost small" data-tr="copy">${icon('copy')} Copier</button>
+    </div>
+    ${r.engine ? `<div class="tr-engine">Traduit par ${r.engine === 'deepl' ? 'DeepL' : 'MyMemory'}</div>` : ''}`;
+}
+
+// Texte en très grand, pour le montrer à quelqu'un (serveur, chauffeur, vendeur…)
+function showBig(r) {
+  const el = document.createElement('div');
+  el.className = 'tr-show';
+  el.innerHTML = `
+    <button class="icon-btn" aria-label="Fermer">${icon('close')}</button>
+    <p class="tr-show-text" lang="${r.to}">${esc(r.out)}</p>
+    <p class="tr-show-src">${esc(r.src)}</p>
+    <button class="btn ghost small tr-show-say">${icon('speaker')} Écouter</button>`;
+  document.body.appendChild(el);
+  el.querySelector('.tr-show-say').onclick = (e) => { e.stopPropagation(); speak(r.out, LANG[r.to]); };
+  el.onclick = () => el.remove();
+}
+
+async function renderHistory(root) {
+  const box = root.querySelector('#tr-hist');
+  if (!box) return;
+  const h = await history();
+  box.innerHTML = h.length ? `
+    <h3 class="section-title">Traductions récentes</h3>
+    <div class="phrases">${h.map((x) => `
+      <div class="phrase tr-item" data-at="${x.at}">
+        <div class="phrase-main">
+          <div class="phrase-fr">${esc(x.src)}</div>
+          <div class="phrase-en" lang="${x.to}">${esc(x.out)}</div>
+        </div>
+        <button class="speak" data-hsay="${x.at}" aria-label="Écouter">${icon('speaker')}</button>
+        <button class="tr-del" data-hdel="${x.at}" aria-label="Supprimer">${icon('close')}</button>
+      </div>`).join('')}</div>` : '';
+  const find = (at) => h.find((x) => String(x.at) === String(at));
+  box.querySelectorAll('[data-hsay]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const x = find(b.dataset.hsay); speak(x.out, LANG[x.to]); }));
+  box.querySelectorAll('[data-hdel]').forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); await forget(Number(b.dataset.hdel)); renderHistory(root); }));
+  box.querySelectorAll('.tr-item').forEach((it) => (it.onclick = () => showBig(find(it.dataset.at))));
+}
+
+function bindTranslator(root) {
+  const ta = root.querySelector('#tr-text');
+  if (!ta) return;
+  const out = root.querySelector('#tr-out');
+  const clear = root.querySelector('#tr-clear');
+  const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 260) + 'px'; };
+  grow();
+  ta.oninput = () => { trDraft = ta.value; clear.hidden = !ta.value; grow(); };
+  clear.onclick = () => { trDraft = ''; trLast = null; ta.value = ''; clear.hidden = true; out.hidden = true; grow(); ta.focus(); };
+  root.querySelector('#tr-dir').onclick = () => {
+    trTo = trTo === 'en' ? 'fr' : 'en';
+    localStorage.setItem('tr-to', trTo);
+    // on inverse : la traduction devient le texte de départ
+    if (trLast) { trDraft = trLast.out; trLast = null; }
+    const y = window.scrollY;
+    render(root, ['anglais']).then(() => window.scrollTo(0, y));
+  };
+  const bindOut = () => out.querySelectorAll('[data-tr]').forEach((b) => (b.onclick = async () => {
+    const r = trLast;
+    if (b.dataset.tr === 'say') speak(r.out, LANG[r.to]);
+    if (b.dataset.tr === 'show') showBig(r);
+    if (b.dataset.tr === 'copy') {
+      try { await navigator.clipboard.writeText(r.out); toast('Copié'); } catch { toast('Impossible de copier'); }
+    }
+  }));
+  bindOut();
+  const go = root.querySelector('#tr-go');
+  go.onclick = async () => {
+    const text = ta.value.trim();
+    if (!text) { ta.focus(); return; }
+    ta.blur();
+    go.disabled = true; go.classList.add('busy');
+    out.hidden = false;
+    out.innerHTML = '<div class="tr-res muted">Traduction…</div>';
+    try {
+      const r = await translate(text, trTo);
+      trLast = { src: text, out: r.text, to: trTo, engine: r.engine };
+      out.innerHTML = trResult(trLast);
+      bindOut();
+      renderHistory(root);
+    } catch (e) {
+      trLast = null;
+      out.innerHTML = `<div class="tr-err">${icon('alert')} ${e.message === 'offline'
+        ? 'Pas de réseau. Tes traductions récentes sont ci-dessous ; sinon, l’app Traduire de l’iPhone marche hors-ligne.'
+        : e.message === 'quota' ? 'Le traducteur gratuit a atteint sa limite du jour. Réessaie plus tard ou utilise l’app Traduire de l’iPhone.'
+        : 'La traduction n’a pas marché. Vérifie le réseau et réessaie.'}</div>`;
+    } finally { go.disabled = false; go.classList.remove('busy'); }
+  };
+  renderHistory(root);
 }
 
 function balades() {
@@ -120,12 +245,9 @@ export async function render(root, [section]) {
   <nav class="seg">${SECTIONS.map((s) => `<a class="${s.id === cur ? 'on' : ''}" href="#/guide/${s.id}">${icon(s.ico)}<span>${s.label}</span></a>`).join('')}</nav>
   ${body()}`;
   root.querySelectorAll('[data-say]').forEach((b) => (b.onclick = () => speak(b.dataset.say)));
-  root.querySelector('#tr-go')?.addEventListener('click', () => {
-    const t = root.querySelector('#tr-text').value.trim();
-    if (!t) return;
-    window.open(`https://translate.google.com/?sl=fr&tl=en&text=${encodeURIComponent(t)}&op=translate`, '_blank');
-  });
-  if (section === 'st-pancras') requestAnimationFrame(() => root.querySelector('#st-pancras')?.scrollIntoView({ behavior: 'smooth' }));
+  bindTranslator(root);
+  const anchor = { 'st-pancras': '#st-pancras', traduire: '#traduire' }[section];
+  if (anchor) requestAnimationFrame(() => root.querySelector(anchor)?.scrollIntoView({ behavior: 'smooth' }));
 }
 
 // Adresse en grand, à montrer au chauffeur

@@ -259,3 +259,20 @@ export async function fetchTrip() {
     return trip;
   } catch { return (await kv.get('trip')) || null; }
 }
+
+// Traduction DeepL via le serveur (la clé DeepL n'est que là-bas). Renvoie null si indisponible.
+export async function serverTranslate(text, to) {
+  if (!connected()) return null;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(`${SUPABASE.url}/functions/v1/londres-translate`, {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'Content-Type': 'application/json', 'x-famille': code, apikey: SUPABASE.anonKey },
+      body: JSON.stringify({ text, to }),
+    });
+    if (!r.ok) return null;
+    const d = await r.json();
+    return d.text ? d : null;
+  } catch { return null; } finally { clearTimeout(timer); }
+}

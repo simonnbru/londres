@@ -40,6 +40,12 @@ cd ~/londres-app && python3 -m http.server 8765
 Puis ouvrir http://localhost:8765
 
 
+## Nouveautés 1.4
+
+- **Traducteur dans l'app** (Guide › Anglais, en haut) : français → anglais ou anglais → français (bouton bleu pour inverser). « Écouter » lit la traduction, « Montrer » l'affiche en très grand pour la montrer à quelqu'un, « Copier » la colle où on veut. Les 20 dernières traductions restent disponibles, même sans réseau.
+- Traduction par DeepL dès que la clé est installée sur le serveur (`supabase secrets set DEEPL_KEY=…`), sinon par le service gratuit MyMemory.
+- British Museum : entrée à 11h10 dans le programme.
+
 ## Nouveautés 1.3 (15 décembre)
 - **Météo** (Open-Meteo) sur l'écran Jour et dans le programme.
 - **Audioguide du British Museum** (3 min, voix française générée avec Piper, texte dans `js/audio-data.js`, mp3 dans `audio/`).

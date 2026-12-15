@@ -1,5 +1,5 @@
 // Service worker : l'app et les billets restent disponibles sans réseau.
-const VERSION = 'v1.3.0-202612151940';
+const VERSION = 'v1.4.0-202612152103';
 const SHELL = `shell-${VERSION}`;
 const TILES = 'tiles-v1';
 const MEDIA = 'media-v1';
@@ -22,6 +22,7 @@ const ASSETS = [
   "./js/program.js",
   "./js/push.js",
   "./js/sync.js",
+  "./js/translate.js",
   "./js/util.js",
   "./js/version.js",
   "./js/views/chat.js",

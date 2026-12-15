@@ -36,9 +36,9 @@ export const DAYS = [
     title: 'Bayeux & Winter Wonderland',
     mood: 'La tapisserie le matin, la fête foraine de Noël l’après-midi',
     events: [
-      { id: 'british-museum', time: 'Matin', title: 'British Museum', place: 'Great Russell Street, Bloomsbury',
+      { id: 'british-museum', time: '11:10', title: 'British Museum', place: 'Great Russell Street, Bloomsbury',
         lat: 51.5194, lng: -0.1270, landmark: 'british-museum', ticket: true, icon: 'ticket', audio: 'british-museum',
-        note: 'Objectif de Marc : la tapisserie de Bayeux (salle 30, billet horodaté). Ouvert de 10h à 17h. Grève du métro à partir de 10h : y aller à pied (40 min par Waterloo Bridge) ou en bus. Écoutez l’audio avant d’entrer.' },
+        note: 'Entrée réservée à 11h10 (le musée demande de ne pas arriver avant). Les 4 billets sont au nom de Simon : entrez ensemble. Objectif de Marc : la tapisserie de Bayeux (salle 30), c’est une exposition à billet séparé, en plus de l’entrée. Grève du métro à partir de 10h : partir vers 10h25 à pied (40 min par Waterloo Bridge) ou en bus. Pas de grosse valise. Écoutez l’audio avant d’entrer.' },
       { id: 'winter-wonderland', time: 'Après-midi', title: 'Winter Wonderland', place: 'Hyde Park',
         lat: 51.5070, lng: -0.1550, landmark: 'winter-wonderland', ticket: true, icon: 'ticket',
         note: 'Créneau d’entrée indiqué sur le billet. Depuis le musée : Elizabeth line (pas en grève) de Tottenham Court Road à Bond Street, puis 10 min à pied par Park Lane. Il fait nuit dès 16h : c’est là que c’est le plus beau.' },
