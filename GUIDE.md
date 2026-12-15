@@ -38,3 +38,11 @@ Après le voyage, `supabase/cleanup.sql` supprime tout.
 cd ~/londres-app && python3 -m http.server 8765
 ```
 Puis ouvrir http://localhost:8765
+
+
+## Nouveautés 1.3 (15 décembre)
+- **Météo** (Open-Meteo) sur l'écran Jour et dans le programme.
+- **Audioguide du British Museum** (3 min, voix française générée avec Piper, texte dans `js/audio-data.js`, mp3 dans `audio/`).
+- **Flash** : une photo + un selfie par jour, à une heure surprise différente pour chacun. Serveur : `supabase/flash.sql` (tables `londres_push`, `londres_reals`, tâche pg_cron) et la fonction `supabase/functions/londres-push` (clés VAPID et secret dans `~/.config/londres-app/secrets.env`).
+- **Wrapped** : le bilan du voyage en stories, à partir du lundi 21 à 17h (`#/wrapped`).
+- Retour au même endroit quand on ferme un billet ou l'adresse.

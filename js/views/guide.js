@@ -132,7 +132,7 @@ export async function render(root, [section]) {
 export async function renderAddress(root) {
   root.innerHTML = `
   <section class="address-full">
-    <a class="icon-btn" href="#/guide/logement" aria-label="Fermer">${icon('close')}</a>
+    <button class="icon-btn" onclick="goBack('#/guide/logement')" aria-label="Fermer">${icon('close')}</button>
     <div>
       <p class="addr-say">Could you take me to this address, please?</p>
       <p class="addr-big">${HOME.lines.map(esc).join('<br>')}</p>

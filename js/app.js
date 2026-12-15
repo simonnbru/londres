@@ -12,8 +12,13 @@ import * as chat from './views/chat.js';
 import * as recap from './views/recap.js';
 import * as profile from './views/profile.js';
 import * as guide from './views/guide.js';
+import * as flash from './views/flash.js';
+import * as wrapped from './views/wrapped.js';
+import { refreshPush } from './push.js';
 import { openLandmark, closeSheet } from './core.js';
 import { APP_VERSION } from './version.js';
+import { prefetchAudios } from './audio.js';
+import * as wx from './weather.js';
 
 const app = document.getElementById('app');
 
@@ -28,6 +33,8 @@ const ROUTES = {
   profil: profile.render,
   guide: guide.render,
   adresse: guide.renderAddress,
+  flash: flash.render,
+  wrapped: wrapped.render,
 };
 const TABS = [
   { r: '', label: 'Jour', ico: 'today' },
@@ -39,6 +46,20 @@ const TABS = [
 ];
 
 let cleanup = null;
+
+// Position à l'écran : chaque page retrouve l'endroit où on l'avait laissée
+// (ex. on ouvre un billet depuis le programme, on ferme, on revient au même endroit).
+const scrollPos = new Map();
+const navStack = [];
+let currentHash = null;
+history.scrollRestoration = 'manual';
+
+// Revenir à l'écran précédent de l'app, ou à `fallback` si on est arrivé directement ici.
+export function goBack(fallback = '#/') {
+  if (navStack.length > 1) history.back();
+  else location.hash = fallback;
+}
+window.goBack = goBack;
 
 function shell() {
   app.innerHTML = `
@@ -53,15 +74,39 @@ async function route() {
   closeSheet();
   try { cleanup?.(); } catch { /* écran déjà détruit */ }
   cleanup = null;
-  const full = name === 'billet' || name === 'adresse';
+  const full = name === 'billet' || name === 'adresse' || name === 'wrapped';
   view.className = full ? 'full' : '';
   document.getElementById('tabs').hidden = full;
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.r === name || (name === 'recap' && a.dataset.r === '')));
-  view.scrollTop = 0;
+  // pile de navigation + mémoire de défilement
+  const hash = location.hash || '#/';
+  if (currentHash !== null && currentHash !== hash) scrollPos.set(currentHash, window.scrollY);
+  const sameAgain = currentHash === hash;
+  currentHash = hash;
+  if (navStack.length > 1 && navStack[navStack.length - 2] === hash) navStack.pop();
+  else if (navStack[navStack.length - 1] !== hash) navStack.push(hash);
+  const target = sameAgain ? window.scrollY : (scrollPos.get(hash) || 0);
   window.scrollTo(0, 0);
   cleanup = (await fn(view, params)) || null;
+  if (target) restoreScroll(target);
   updateBadge();
 }
+
+// Le contenu peut finir de s'afficher un peu après : on réessaie quelques fois.
+function restoreScroll(y) {
+  let tries = 0;
+  const tick = () => {
+    window.scrollTo(0, y);
+    if (Math.abs(window.scrollY - y) > 2 && tries++ < 15) setTimeout(tick, 60);
+  };
+  requestAnimationFrame(tick);
+}
+
+// Toucher l'onglet de la page où l'on est déjà : retour en haut
+document.addEventListener('click', (ev) => {
+  const a = ev.target.closest?.('#tabs a');
+  if (a && a.getAttribute('href') === (location.hash || '#/')) window.scrollTo({ top: 0, behavior: 'smooth' });
+});
 
 async function updateBadge() {
   const n = await chat.unreadCount();
@@ -109,12 +154,24 @@ async function start() {
       geo.snapshot().then((p) => p && queueDaySync());
       sync.flush();
       await sync.refreshAll(dayKey());
+      // Le serveur doit avoir mon profil (photo comprise) : sinon on le renvoie
+      const mine = (await sync.cachedMembers()).find((m) => m.id === S.me.id);
+      if (sync.connected() && (!mine || (S.me.avatar && mine.avatar !== S.me.avatar))) {
+        sync.enqueue('member', { id: S.me.id, name: S.me.name, avatar: S.me.avatar || null }, 'member');
+        sync.flush();
+      }
+      sync.fetchReals().then(() => document.dispatchEvent(new Event('reals')));
+      refreshPush();
       await loadRemoteMembers();
       updateBadge();
     }
   };
   sync.subscribe();
+  // Notification touchée alors que l'app était déjà ouverte : on va à la bonne page
+  navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.go) location.hash = e.data.go; });
   wake();
+  wx.refresh();
+  setTimeout(prefetchAudios, 5000);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wake());
   window.addEventListener('online', wake);
 }

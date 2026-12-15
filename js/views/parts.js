@@ -4,6 +4,8 @@ import { icon } from '../icons.js';
 import { S, avatar, openLandmark, queueDaySync, ticketFor } from '../core.js';
 import { landmarkById } from '../landmarks.js';
 import * as geo from '../geo.js';
+import { openAudio } from '../audio.js';
+import { AUDIOS } from '../audio-data.js';
 
 export const hasTicket = (eventId, memberId) => !!ticketFor(eventId, memberId);
 
@@ -17,6 +19,7 @@ export function eventCard(e, date, { compact = false, highlight = false } = {}) 
       ? `<a class="chip red" href="#/billet/${e.id}">${icon('ticket')} Mon billet</a>`
       : `<span class="chip muted">${icon('ticket')} Billet à venir</span>`) : '',
     e.lat ? `<a class="chip" href="https://maps.apple.com/?daddr=${e.lat},${e.lng}&dirflg=r" target="_blank" rel="noopener">${icon('route')} Y aller</a>` : '',
+    e.audio && AUDIOS[e.audio] ? `<button class="chip gold" data-audio="${e.audio}">${icon('headphones')} Écouter (${AUDIOS[e.audio].duration})</button>` : '',
     e.walk ? `<a class="chip" href="#/carte/${date}/${e.walk}">${icon('walk')} Balade</a>` : '',
     e.guide ? `<a class="chip red" href="#/guide/${e.guide}">${icon('route')} Trajet</a>` : '',
     lm ? `<button class="chip gold" data-landmark="${lm.id}">${icon('sparkle')} Anecdotes</button>` : '',
@@ -37,6 +40,7 @@ export function eventCard(e, date, { compact = false, highlight = false } = {}) 
 
 export function bindEventActions(root) {
   root.querySelectorAll('[data-landmark]').forEach((b) => (b.onclick = () => openLandmark(b.dataset.landmark)));
+  root.querySelectorAll('[data-audio]').forEach((b) => (b.onclick = () => openAudio(b.dataset.audio)));
   root.querySelectorAll('[data-checkin]').forEach((b) => (b.onclick = async () => {
     b.disabled = true;
     geo.snapshot({ store: true, timeout: 8000 }).then(() => queueDaySync());

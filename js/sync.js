@@ -112,6 +112,12 @@ const handlers = {
     if (error) throw error;
     ping('photo', { id: ph.id });
   },
+  async flash(f) {
+    const photo_url = f.localPhotoId ? await uploadLocalPhoto(f.localPhotoId) : null;
+    const { error } = await sb().from(T('reals')).update({ answered_at: new Date(f.t).toISOString(), photo_url }).eq('id', f.id);
+    if (error) throw error;
+    ping('flash', { id: f.id });
+  },
   async day(d) {
     const { error } = await sb().from(T('days')).upsert({ ...d, updated_at: new Date().toISOString() });
     if (error) throw error;
@@ -181,6 +187,7 @@ export function subscribe() {
     .on('broadcast', { event: 'photo' }, ({ payload }) => emit('photo', payload))
     .on('broadcast', { event: 'members' }, async () => { await fetchMembers(); emit('members'); })
     .on('broadcast', { event: 'day' }, ({ payload }) => emit('day', payload))
+    .on('broadcast', { event: 'flash' }, async () => { await fetchReals(); emit('flash'); })
     .subscribe((status) => emit('status', status));
 }
 const hashCode = (s) => [...(s || '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
@@ -203,4 +210,52 @@ export async function refreshAll(day) {
   if (!sb()) return;
   await Promise.all([fetchMembers(), fetchMessages(), fetchPhotos(day), fetchDays(day), fetchTickets()]);
   emit('refreshed');
+}
+
+// ── Flash (photo surprise) ────────────────────────────────
+// Les Flash déjà déclenchés (l'heure des suivants reste secrète côté serveur).
+export async function fetchReals() {
+  if (!sb()) return (await kv.get('reals')) || [];
+  try {
+    const { data, error } = await sb().from(T('reals')).select('*').order('sent_at');
+    if (error) throw error;
+    await kv.set('reals', data);
+    return data;
+  } catch { return (await kv.get('reals')) || []; }
+}
+export const cachedReals = async () => (await kv.get('reals')) || [];
+
+// Enregistre l'abonnement aux notifications de ce téléphone
+export async function savePushSub(memberId, sub) {
+  const j = sub.toJSON();
+  const { error } = await sb().from(T('push')).upsert({ endpoint: j.endpoint, member_id: memberId, p256dh: j.keys.p256dh, auth: j.keys.auth });
+  if (error) throw error;
+}
+
+// Demande au serveur d'envoyer une notification de test à `memberId`
+export async function testPush(memberId) {
+  const r = await fetch(`${SUPABASE.url}/functions/v1/londres-push`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-famille': code, apikey: SUPABASE.anonKey },
+    body: JSON.stringify({ test: memberId }),
+  });
+  if (!r.ok) throw new Error('push ' + r.status);
+  return (await r.json()).sent;
+}
+
+// Tout le voyage, pour le Wrapped
+export async function fetchTrip() {
+  if (!sb()) return (await kv.get('trip')) || null;
+  try {
+    const [days, photos, messages, reals] = await Promise.all([
+      sb().from(T('days')).select('author,day,walk_m,steps,distance_m,visited'),
+      sb().from(T('photos')).select('id,author,day,url,taken_at,caption'),
+      sb().from(T('messages')).select('id,author,body,photo_url,created_at'),
+      sb().from(T('reals')).select('*'),
+    ]);
+    for (const r of [days, photos, messages]) if (r.error) throw r.error;
+    const trip = { at: Date.now(), days: days.data, photos: photos.data, messages: messages.data, reals: reals.error ? [] : reals.data };
+    await kv.set('trip', trip);
+    return trip;
+  } catch { return (await kv.get('trip')) || null; }
 }

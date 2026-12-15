@@ -7,6 +7,9 @@ import { landmarkById } from '../landmarks.js';
 import * as geo from '../geo.js';
 import { eventCard, bindEventActions, hasTicket } from './parts.js';
 import { strikeToday } from './guide.js';
+import * as wx from '../weather.js';
+import { flashCard, bindFlashCard } from './flash.js';
+import { wrappedOpen } from './wrapped.js';
 
 const SLOT = { Matin: 9 * 60, Midi: 12 * 60, 'Après-midi': 14 * 60, Soir: 19 * 60 };
 const minutesOf = (t) => (/^\d{1,2}:\d{2}$/.test(t) ? +t.split(':')[0] * 60 + +t.split(':')[1] : SLOT[t] ?? null);
@@ -18,9 +21,11 @@ export async function render(root) {
   const hour = now.getHours();
   const greet = hour < 5 || hour >= 18 ? 'Bonsoir' : 'Bonjour';
 
+  const w = await wx.cached();
+  const flash = await flashCard();
   let body = '';
-  if (phase === 'before') body = beforeTrip(today);
-  else if (phase === 'during') body = await duringTrip(today, hour, now);
+  if (phase === 'before') body = beforeTrip(today, w);
+  else if (phase === 'during') body = await duringTrip(today, hour, now, w);
   else body = afterTrip();
 
   root.innerHTML = `
@@ -31,9 +36,12 @@ export async function render(root) {
     </div>
     <a href="#/profil" class="top-avatar" aria-label="Mon profil">${avatar(S.me.id, 44)}</a>
   </header>
+  ${wrappedOpen(now) ? `<a class="card wrapped-card" href="#/wrapped"><div class="flash-bolt">${icon('gift')}</div><div><b>Votre Wrapped de Londres est prêt</b><span>Le bilan du voyage, en stories</span></div>${icon('chevron')}</a>` : ''}
+  ${flash}
   ${body}`;
 
   bindEventActions(root);
+  bindFlashCard(root, () => render(root));
   root.querySelector('#track-toggle')?.addEventListener('click', toggleTracking);
   root.querySelector('#add-photos')?.addEventListener('click', () => filePicker({ onFiles: async (f) => { await addPhotos(f); render(root); } }));
   root.querySelectorAll('[data-lm]').forEach((b) => (b.onclick = () => openLandmark(b.dataset.lm)));
@@ -55,6 +63,10 @@ export async function render(root) {
     el.innerHTML = statsInline(st, (await geo.visitedOn(today)).length);
   };
   const onVisited = () => render(root);
+  const onWeather = () => render(root);
+  wx.bus.addEventListener('update', onWeather);
+  document.addEventListener('reals', onWeather);
+  wx.refresh();
   geo.bus.addEventListener('point', refreshStats);
   geo.bus.addEventListener('visited', onVisited);
   geo.bus.addEventListener('tracking', onVisited);
@@ -63,6 +75,8 @@ export async function render(root) {
     geo.bus.removeEventListener('point', refreshStats);
     geo.bus.removeEventListener('visited', onVisited);
     geo.bus.removeEventListener('tracking', onVisited);
+    wx.bus.removeEventListener('update', onWeather);
+    document.removeEventListener('reals', onWeather);
   };
 }
 
@@ -71,7 +85,7 @@ const statsInline = (st, places) => `
   <div class="stat"><b>${fmtKm(st.walk)}</b><span>à pied</span></div>
   <div class="stat"><b>${places}</b><span>lieu${places > 1 ? 'x' : ''}</span></div>`;
 
-function beforeTrip(today) {
+function beforeTrip(today, w) {
   const myArrival = S.me.arrival || TRIP.start;
   const n = Math.round((parseDay(myArrival) - parseDay(today)) / 86400000);
   const ticketsReady = DAYS.flatMap((d) => d.events).filter((e) => e.ticket);
@@ -85,6 +99,7 @@ function beforeTrip(today) {
     <h3>Qui arrive quand</h3>
     <ul class="arrivals">${MEMBERS.map((m) => `<li>${avatar(m.id, 32)}<span><b>${esc(m.name)}</b> ${esc(m.arrivalLabel)}</span></li>`).join('')}</ul>
   </section>
+  ${wx.strip(w, DAYS)}
   <section class="card">
     <h3>${icon('ticket')} Tes billets</h3>
     <p class="muted">${ready} sur ${ticketsReady.length} déjà dans l’app. Les autres arrivent bientôt.</p>
@@ -104,7 +119,7 @@ function beforeTrip(today) {
   <a class="card link-card" href="#/programme">${icon('calendar')} <span>Voir tout le programme</span>${icon('chevron')}</a>`;
 }
 
-async function duringTrip(today, hour, now) {
+async function duringTrip(today, hour, now, w) {
   const day = dayByDate(today);
   const idx = DAYS.findIndex((d) => d.date === today);
   const events = day ? eventsFor(day, S.me.id) : [];
@@ -138,6 +153,8 @@ async function duringTrip(today, hour, now) {
     <h2>${esc(day?.title || 'Londres')}</h2>
     <p>${esc(day?.mood || '')}</p>
   </section>
+
+  ${wx.card(w, today, hour)}
 
   ${strikeToday(today) ? `<a class="card strike-banner" href="#/guide/transports">${icon('alert')}<div><b>Grève du métro</b><span>${esc(strikeToday(today))}</span></div>${icon('chevron')}</a>` : ''}
 

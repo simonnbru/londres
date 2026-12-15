@@ -4,7 +4,7 @@ import { readdirSync, statSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
-const skip = /^(tools|supabase|node_modules|\.git|README|GUIDE|.*\.md$|sw\.js$|version\.json$|\.)/;
+const skip = /^(tools|supabase|node_modules|\.git|README|GUIDE|.*\.md$|sw\.js$|version\.json$|audio|\.)/;
 const files = [];
 (function walk(dir) {
   for (const f of readdirSync(dir)) {

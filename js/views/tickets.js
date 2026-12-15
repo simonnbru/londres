@@ -51,7 +51,7 @@ export async function renderTicket(root, [eventId, memberId]) {
   }).join('');
   root.innerHTML = `
   <section class="ticket-full">
-    <a class="icon-btn" href="#/billets" aria-label="Retour">${icon('close')}</a>
+    <button class="icon-btn" onclick="goBack('#/billets')" aria-label="Fermer">${icon('close')}</button>
     <div class="ticket-paper">
       <div class="ticket-head">
         ${avatar(who, 44)}

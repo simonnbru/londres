@@ -4,6 +4,7 @@ import { S, avatar, saveMe } from '../core.js';
 import * as sync from '../sync.js';
 import { kv } from '../db.js';
 import { APP_VERSION } from '../version.js';
+import { pushState, enablePush } from '../push.js';
 
 export async function render(root) {
   const keepAwake = !!(await kv.get('keepAwake'));
@@ -23,6 +24,10 @@ export async function render(root) {
       <span>${icon('sun')} <span>Garder l’écran allumé pendant le suivi GPS<small>Tracé plus précis, mais consomme plus de batterie</small></span></span>
       <input type="checkbox" class="switch" id="awake" ${keepAwake ? 'checked' : ''}>
     </label>
+    <div class="row-item">
+      <span>${icon('bell')} <span>Notifications Flash<small>${({ granted: 'Activées sur ce téléphone', denied: 'Refusées : à autoriser dans Réglages › Notifications › Londres', install: 'Installe d’abord l’app sur l’écran d’accueil', unsupported: 'Pas disponibles sur ce téléphone' })[pushState()] || 'Une photo surprise par jour, à une heure différente pour chacun'}</small></span></span>
+      ${pushState() === 'default' ? '<button class="btn primary small" id="push-on">Activer</button>' : pushState() === 'granted' ? '<button class="btn ghost small" id="push-test">Tester</button>' : ''}
+    </div>
     <div class="row-item">
       <span>${icon('map')} <span>Carte hors-ligne<small>Les quartiers déjà affichés sur la carte restent visibles sans réseau</small></span></span>
     </div>
@@ -54,6 +59,19 @@ export async function render(root) {
     toast(`${icon('check')} Photo de profil mise à jour`);
     render(root);
   };
+  root.querySelector('#push-on')?.addEventListener('click', async () => {
+    try { await enablePush(); } catch { toast('Le serveur n’a pas répondu, réessaie plus tard.'); }
+    render(root);
+  });
+  root.querySelector('#push-test')?.addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try {
+      await enablePush();
+      const n = await sync.testPush(S.me.id);
+      toast(n ? `${icon('check')} Notification envoyée : elle arrive dans quelques secondes.` : 'Le serveur ne connaît pas encore ce téléphone. Réessaie dans un instant.', 5000);
+    } catch { toast('Le serveur de notifications ne répond pas encore.', 5000); }
+    e.target.disabled = false;
+  });
   root.querySelector('#awake').onchange = (e) => kv.set('keepAwake', e.target.checked);
   root.querySelector('#sync').onclick = async () => {
     if (!sync.syncEnabled()) return;

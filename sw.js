@@ -1,5 +1,5 @@
 // Service worker : l'app et les billets restent disponibles sans réseau.
-const VERSION = 'v1.2.0-202612142240';
+const VERSION = 'v1.3.0-202612151940';
 const SHELL = `shell-${VERSION}`;
 const TILES = 'tiles-v1';
 const MEDIA = 'media-v1';
@@ -20,10 +20,12 @@ const ASSETS = [
   "./js/icons.js",
   "./js/landmarks.js",
   "./js/program.js",
+  "./js/push.js",
   "./js/sync.js",
   "./js/util.js",
   "./js/version.js",
   "./js/views/chat.js",
+  "./js/views/flash.js",
   "./js/views/guide.js",
   "./js/views/map.js",
   "./js/views/onboarding.js",
@@ -33,6 +35,8 @@ const ASSETS = [
   "./js/views/recap.js",
   "./js/views/tickets.js",
   "./js/views/today.js",
+  "./js/views/wrapped.js",
+  "./js/weather.js",
   "./manifest.webmanifest",
   "./vendor/leaflet/images/layers-2x.png",
   "./vendor/leaflet/images/layers.png",
@@ -76,6 +80,11 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (url.origin !== location.origin) return; // API : toujours le réseau
+  // Audioguides : gardés après le premier téléchargement
+  if (url.pathname.includes('/audio/')) {
+    e.respondWith(cacheFirst(MEDIA, url.pathname, req));
+    return;
+  }
   if (url.pathname.endsWith('/version.json')) return; // vérification de version : toujours le réseau
 
   // Pages : l'app (routage par #)
@@ -102,3 +111,25 @@ async function cacheFirst(cacheName, key, req) {
     return new Response('', { status: 504 });
   }
 }
+
+// Notifications (Flash surprise, test)
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data?.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Londres', {
+    body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: d.tag, data: { url: d.url || './' },
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || './', self.registration.scope);
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of wins) {
+      c.postMessage({ go: url.hash || '#/' });
+      return c.focus();
+    }
+    return self.clients.openWindow(url.href);
+  })());
+});

@@ -24,6 +24,9 @@ export const SUPABASE = {
   anonKey: 'sb_publishable_qZ3M8L1uKxARo7VXthyoFw_lgR6D7yw', // clé publique (publishable) : les données sont protégées par le code famille
 };
 
+// Clé publique des notifications (Web Push / VAPID). La clé privée reste sur le serveur.
+export const VAPID_PUBLIC = 'BPeb_iSi73Ma4R3lyuF3hNlBXGSOtr5BB0OGBwG1zxvhpd3HD-IYRmH9_oqCTSanW_930DPcbkTtwcbtA2jJ5YY';
+
 // Longueur moyenne d'un pas (mètres) pour estimer les pas depuis le GPS.
 export const STRIDE_M = 0.72;
 
